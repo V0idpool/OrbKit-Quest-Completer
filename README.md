@@ -128,6 +128,8 @@ If a Discord client update changes an internal store name or API payload:
 
 ## Disclaimer
 
-OrbKit Quest Completer is an independent project by Void Tech Studios and is not affiliated with, endorsed by, or connected to Discord Inc.
+OrbKit is an independent, free, open-source project and is not affiliated with, endorsed by, or connected to Discord Inc. in any way. "Discord" and related marks are trademarks of Discord Inc.
 
-This software is provided "AS IS", without warranty of any kind, express or implied. By downloading or using this application, you agree that you are doing so entirely at your own risk. Void Tech Studios is not responsible or liable for any account warnings, quest suspensions, bans, or other actions taken against your Discord account.
+OrbKit does not scrape account tokens, patch client memory, or permanently modify the Discord client. However, using third-party automation tools with Discord can conflict with Discord's Terms of Service and may carry a risk of account warnings or restrictions.
+
+This project is provided for educational and personal use only. Use it at your own risk. This software is provided "as is" under the GNU GPLv3 license with no warranty of any kind. Void Tech Studios and the developer are not responsible for any account actions, bans, or other consequences from using this tool.
