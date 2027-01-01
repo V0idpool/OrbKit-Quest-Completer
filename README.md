@@ -1,7 +1,7 @@
 # OrbKit Quest Completer
 
 <p align="center">
-  <img width="1151" height="840" alt="OrbKitMain" src="https://github.com/user-attachments/assets/0b5ee485-334a-4c34-b431-b2fd099f3efe" />
+<img width="1138" height="696" alt="image" src="https://github.com/user-attachments/assets/7d567d65-d30b-495f-9694-24dda0b973df" />
 </p>
 
 **An app for completing Discord game and video quests without token extraction, memory patching, or permanent Discord client modifications.**
@@ -15,7 +15,8 @@
 ### Manual Game Runner (Lowest Risk)
 - Fetches Discord's official detectable games catalog (`https://discord.com/api/v9/applications/detectable`) and caches it locally for 12 hours.
 - Resolves Win32 executable paths via `ExePicker` and allows selecting a specific binary when a game registers multiple executables.
-- Copies a lightweight dummy host (`STUB\StubHost.exe`) to the exact registered relative game path under `%LocalAppData%\OrbKit\Staging` so Discord detects a real Windows executable and generates a valid `executable_fingerprint`.
+- Copies a lightweight dummy host (`STUB\StubHost.exe`) to the exact registered relative game path under `%LocalAppData%\OrbKit\Games` so Discord detects a real Windows executable and generates a valid `executable_fingerprint`.
+- Sets the dummy window title to the active game name.
 - Configurable quest duration (1 to 120 minutes) with a randomized overshoot tail (0 to 15 minutes) so sessions do not terminate on the exact quest timer.
 - Kills the dummy process tree and deletes the staged game executable automatically when a session finishes or is stopped.
 
@@ -24,7 +25,17 @@
 - Includes a **Relaunch Discord** button that restarts Discord (`Discord`, `DiscordCanary`, or `DiscordPTB` via `Update.exe`) with `--remote-debugging-port=9222` for that session only. No shortcut editing is required; closing and reopening Discord normally closes the debug port.
 - Syncs active eligible quests and your current Discord Orb balance.
 - Automatically disables quests if `questAccessSuspendedUntil` or `questEnrollmentBlockedUntil` is detected on the account.
-- Runs video quests through Discord's own Chromium stack with configurable min/max heartbeat intervals (default `7.0s` to `9.5s` to match Discord's valid video player heartbeat), an auto-enroll toggle, and a reset to defaults button.
+- Runs video quests through Discord's own Chromium stack with smooth 1-second UI progress updates, decoupled from Discord's native API heartbeat (`7.0s` to `9.5s`, plus a final update on completion) to avoid rate-limiting.
+- Cleans up its temporary runtime object (`globalThis.__DQC_ADAPTER`) after every CDP call.
+
+### Automated Quest Execution
+- Available in the **QUEST AUTOMATION** panel on the **Video Quests** tab (`grpVideoControls`).
+- Runs eligible quests sequentially (processes Video quests before Game quests) without needing to start each one manually.
+- Configurable quest type filters (**Video Quests** and **Game Quests**), **Auto-enroll** toggle (applies to both video and game quests), check interval (1 to 120 minutes, default `15 min`), and cooldown delay between quests (5 to 120 seconds, default `15 s`).
+- Starts automatically on launch when CDP is already connected, or immediately after clicking **Connect CDP** if **Enable Auto-Quest** is turned on.
+- Tracks failed quests per session so one error does not stall the queue. Skipped quests reset when you click **Refresh Quests** or toggle automation.
+- Clicking **STOP** pauses Auto-Quest. Closing the app normally preserves your toggle state for the next launch.
+- Automatically pauses and disables Auto-Quest if Discord flags an account suspension or enrollment block.
 
 ### Hot-Swappable CDP Patch Scripts
 - CDP store lookups and API calls are decoupled into a JavaScript patch adapter (`Scripts\cdp_patch.js`) so Discord client updates can be patched without recompiling the executable, and to manually patch yourself instead of waiting for an OrbKit update (Advanced users only).
@@ -42,9 +53,9 @@
 ## Requirements
 
 - Windows 10 or Windows 11 (x64)
-- .NET 10 Desktop Runtime (or .NET 10 SDK to build from source)
 - Discord desktop client (`Discord`, `DiscordCanary`, or `DiscordPTB`)
-- `STUB\StubHost.exe` located next to the main executable (OrbKit will automatically create the directory and file on launch if it is missing)
+- Self-contained release builds do not require a separate .NET install (`.NET 10 SDK` is only needed to build from source)
+- `STUB\StubHost.exe` located next to the main executable (embedded in the build and extracted automatically on launch if missing)
 
 > Note: The Manual Game Runner works on all Discord desktop builds without CDP.
 
@@ -62,10 +73,17 @@
 
 ### Running Video Quests or Syncing Live Quests (CDP Mode)
 1. Click **Relaunch Discord** in the top bar and wait about 5 seconds for Discord to finish loading.
-2. Click **Connect CDP**. The `CDP` status bar will switch to `Connected` and your `ORBS` balance will populate.
+2. Click **Connect CDP**. The `CDP` status will switch to `Connected` and your `ORBS` balance will populate.
 3. Switch to the **Video Quests** tab to view active eligible quests.
-4. Select a quest, adjust **Min/Max Ping Interval** or **Auto-enroll before watching** if needed, and click **RUN SELECTED QUEST**.
+4. Select a quest and click **RUN SELECTED QUEST**.
 5. Claim your reward manually in Discord once finished.
+
+### Using Automated Quest Execution
+1. Connect CDP (or enable **Auto-CDP** in the top bar so it connects on startup).
+2. On the **Video Quests** tab, configure your filters (**Video Quests**, **Game Quests**), **Auto-enroll**, **CHECK INTERVAL**, and **DELAY BETWEEN QUESTS** under **QUEST AUTOMATION**.
+3. Turn on **Enable Auto-Quest**. OrbKit will queue and run any eligible quests immediately, then re-check on your configured interval.
+4. Click **STOP** at any time to cancel the active run and pause automation.
+5. Claim completed rewards manually in Discord.
 
 ---
 
@@ -83,29 +101,29 @@ The main form uses stacked full-docked panels inside `contentHost` (`pnlManual`,
 ### How `FDSidebarItem` Links Panels
 Each navigation button in the top header (`navManual`, `navQuests`, `navInfo`) exposes two linking properties under **Behavior Quest**:
 - **`LinkedPanel`**: The primary content panel shown inside `contentHost`.
-- **`LinkedSecondaryPanel`**: An optional secondary panel or group box (such as the matching right-rail controls inside `pnlControlsHost`).
+- **`LinkedSecondaryPanel`**: The matching right-rail panel or group box inside `pnlControlsHost` (`grpControls` for `navManual`, `grpVideoControls` for `navQuests`).
 
 ### Switching Tabs Inside the Designer
-1. Build the solution once so the WinForms Designer loads the compiled `ObsidianBlurpleTheme` controls.
+1. Build the solution once so the WinForms Designer loads the compiled theme controls from `ObsidianBlurpleTheme.cs`.
 2. Open `Main.cs [Design]`.
 3. Click the tab button you want to edit in the top header (`navManual`, `navQuests`, or `navInfo`).
 4. In the **Properties** window, double-click **`Selected`** to set it to `True`.
-5. The setter automatically hides the sibling tabs linked panels, shows the selected tab's `LinkedPanel` and `LinkedSecondaryPanel`, and brings both to the front for direct editing.
+5. The setter automatically hides the sibling tabs' linked panels, shows the selected tab's `LinkedPanel` and `LinkedSecondaryPanel`, and brings both to the front for direct editing.
 
 > **Startup Tab Safety:** You can save `Main.cs [Design]` while viewing any tab. `Form1_Load` in `Main.cs` explicitly sets `navManual.Selected = true` and calls `SyncRightRailPanel()` on launch so the application always opens on **Manual Game Runner**.
 
-For moving controls between overlapping containers or inspecting hidden elements, keep **View > Other Windows > Document Outline**, or use the hotkey (`Ctrl+Alt+T`) open alongside the Designer.
+For moving controls between overlapping containers or inspecting hidden elements, keep **View > Other Windows > Document Outline** (`Ctrl+Alt+T`) open alongside the Designer.
 
 ---
 
 ## Local Data and Configuration
 
 App files are stored in `%LocalAppData%\OrbKit\`:
-- `settings.json`: Persists settings like `AutoConnectCdp`, `VideoPaceMinSec`, `VideoPaceMaxSec`, and `AutoEnrollVideo`.
+- `settings.json`: Persists settings (`AutoConnectCdp`, `AutoEnrollVideo`, `AutoRunEnabled`, `AutoRunVideo`, `AutoRunGame`, `AutoRunIntervalMinutes`, and `AutoRunDelayBetweenSec`).
 - `Cache\detectable_games.json`: Cached copy of Discord's detectable games list (refreshes every 12 hours or via **Refresh List**).
-- `Staging\`: Temporary directory where `StubHost.exe` is copied during active game quest sessions and cleaned up afterward.
+- `Games\`: Temporary directory where `StubHost.exe` is copied during active game quest sessions and cleaned up afterward.
 
-Custom CDP Patch scripts are stored and loaded in `<AppFolder>\Scripts\cdp_patch.js`.
+Custom CDP patch scripts are stored and loaded in `<AppFolder>\Scripts\cdp_patch.js`.
 
 ---
 
@@ -128,8 +146,6 @@ If a Discord client update changes an internal store name or API payload:
 
 ## Disclaimer
 
-OrbKit is an independent, free, open-source project and is not affiliated with, endorsed by, or connected to Discord Inc. in any way. "Discord" and related marks are trademarks of Discord Inc.
+OrbKit Quest Completer is an independent project by Void Tech Studios and is not affiliated with, endorsed by, or connected to Discord Inc.
 
-OrbKit does not scrape account tokens, patch client memory, or permanently modify the Discord client. However, using third-party automation tools with Discord can conflict with Discord's Terms of Service and may carry a risk of account warnings or restrictions.
-
-This project is provided for educational and personal use only. Use it at your own risk. This software is provided "as is" under the GNU GPLv3 license with no warranty of any kind. Void Tech Studios and the developer are not responsible for any account actions, bans, or other consequences from using this tool.
+This software is provided "AS IS", without warranty of any kind, express or implied. By downloading or using this application, you agree that you are doing so entirely at your own risk. Void Tech Studios is not responsible or liable for any account warnings, quest suspensions, bans, or other actions taken against your Discord account.
