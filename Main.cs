@@ -22,10 +22,15 @@ public partial class Main : Form
     private List<DiscordQuestInfo> _cdpQuests = [];
     private CancellationTokenSource? _activeCts;
 
+    private readonly System.Windows.Forms.Timer _autoTimer = new();
+    private readonly HashSet<string> _autoSkippedQuestIds = [];
+    private bool _isAutoQueueRunning;
+    private string _currentTaskLabel = string.Empty;
+
     private int DurationMinutes => Math.Max(1, (int)Math.Round(_sldDuration.Value));
     private int TailMaxMinutes => Math.Max(0, (int)Math.Round(_sldTail.Value));
-    private double VideoPaceMinSec => Math.Round((double)_sldVideoMin.Value * 2.0) / 2.0;
-    private double VideoPaceMaxSec => Math.Round((double)_sldVideoMax.Value * 2.0) / 2.0;
+    private int AutoIntervalMinutes => Math.Max(1, (int)Math.Round(_sldAutoInterval.Value));
+    private int AutoDelayBetweenSec => Math.Max(5, (int)Math.Round(_sldAutoDelay.Value));
 
     public Main()
     {
@@ -41,6 +46,7 @@ public partial class Main : Form
         _runner = new DummyExe(Path.Combine(_appDataDir, "Games"), stubPath);
         _scripts = new CdpScriptProvider(Path.Combine(AppContext.BaseDirectory, "Scripts"));
         _cdp = new DiscordCdpBridge(_scripts, 9222);
+        _autoTimer.Tick += AutoTimer_Tick;
     }
 
     private static void EnableDoubleBuffering(Control ctrl)
@@ -132,52 +138,11 @@ public partial class Main : Form
         pnlRailGap.Visible = showGame || showVideo;
     }
 
-    private void sldVideoMin_ValueChanged(object? sender, EventArgs e)
-    {
-        if (!_loadingSettings && _sldVideoMin.Value > _sldVideoMax.Value)
-            _sldVideoMax.Value = _sldVideoMin.Value;
-
-        UpdateVideoSliderLabels();
-    }
-
-    private void sldVideoMax_ValueChanged(object? sender, EventArgs e)
-    {
-        if (!_loadingSettings && _sldVideoMax.Value < _sldVideoMin.Value)
-            _sldVideoMin.Value = _sldVideoMax.Value;
-
-        UpdateVideoSliderLabels();
-    }
-
-    private void sldVideoPace_MouseUp(object? sender, MouseEventArgs e)
-    {
-        if (_loadingSettings) return;
-        _settings.VideoPaceMinSec = VideoPaceMinSec;
-        _settings.VideoPaceMaxSec = VideoPaceMaxSec;
-        SaveSettings();
-    }
-
     private void tglVideoAutoEnroll_CheckedChanged(object? sender, EventArgs e)
     {
         if (_loadingSettings) return;
         _settings.AutoEnrollVideo = _tglVideoAutoEnroll.Checked;
         SaveSettings();
-    }
-
-    private void btnResetVideoPace_Click(object? sender, EventArgs e)
-    {
-        _loadingSettings = true;
-        _sldVideoMin.Value = 7.0m;
-        _sldVideoMax.Value = 9.5m;
-        _tglVideoAutoEnroll.Checked = true;
-        _loadingSettings = false;
-
-        UpdateVideoSliderLabels();
-        _settings.VideoPaceMinSec = 7.0;
-        _settings.VideoPaceMaxSec = 9.5;
-        _settings.AutoEnrollVideo = true;
-        SaveSettings();
-
-        Log("Video quest heartbeat reset to Discord safe defaults (7.0-9.5s).", FDPalette.HudGreen);
     }
 
     private void btnFooterSite_Click(object? sender, EventArgs e)
@@ -202,31 +167,82 @@ public partial class Main : Form
         }
     }
 
-    private void UpdateVideoSliderLabels()
+    private void tglAutoRun_CheckedChanged(object? sender, EventArgs e)
     {
-        double min = VideoPaceMinSec;
-        double max = Math.Max(min, VideoPaceMaxSec);
+        if (_loadingSettings) return;
+        _settings.AutoRunEnabled = _tglAutoRun.Checked;
+        SaveSettings();
+        SyncAutoTimer();
 
-        _lblVideoMinValue.Text = $"{min:F1} s";
-        _lblVideoMaxValue.Text = $"{max:F1} s";
-
-        if (min < 6.5)
+        if (_settings.AutoRunEnabled)
         {
-            _lblVideoPaceHint.ForeColor = FDPalette.AccentOrange;
-            _lblVideoPaceHint.Text = "Warning: Faster pings don't finish sooner & create extra API traffic.";
-        }
-        else if (min <= 8.0 && max >= 8.5 && max <= 11.0)
-        {
-            _lblVideoPaceHint.ForeColor = FDPalette.HudGreen;
-            _lblVideoPaceHint.Text = "Matches Discord's video player heartbeat (recommended).";
+            _autoSkippedQuestIds.Clear();
+            Log($"Auto-Quest enabled (checking every {_settings.AutoRunIntervalMinutes} min).", FDPalette.HudGreen);
+            if (_pillCdp.Text == "Connected" && _activeCts == null && !_lblWarning.Visible)
+                _ = TryRunAutoQueueAsync(manualTrigger: true);
+            else if (_pillCdp.Text != "Connected")
+                Log("Auto-Quest is waiting for CDP connection. Click Relaunch Discord -> Connect CDP.", FDPalette.TextMuted);
         }
         else
         {
-            _lblVideoPaceHint.ForeColor = FDPalette.TextSecondary;
-            _lblVideoPaceHint.Text = "Slower interval: fewer API calls, slightly delayed completion tick. (SAFEST)";
+            Log("Auto-Quest disabled.", FDPalette.TextSecondary);
         }
     }
-    private async void btnConnectCdp_Click(object? sender, EventArgs e) => await RefreshCdpQuestsAsync();
+
+
+    private void chkAutoQuestType_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (_loadingSettings) return;
+        _settings.AutoRunVideo = _chkAutoVideo.Checked;
+        _settings.AutoRunGame = _chkAutoGame.Checked;
+        _autoSkippedQuestIds.Clear();
+        SaveSettings();
+    }
+
+    private void sldAutoInterval_ValueChanged(object? sender, EventArgs e)
+    {
+        UpdateAutoSliderLabels();
+    }
+
+    private void sldAutoDelay_ValueChanged(object? sender, EventArgs e)
+    {
+        UpdateAutoSliderLabels();
+    }
+
+    private void sldAutoSettings_MouseUp(object? sender, MouseEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _settings.AutoRunIntervalMinutes = AutoIntervalMinutes;
+        _settings.AutoRunDelayBetweenSec = AutoDelayBetweenSec;
+        SaveSettings();
+        SyncAutoTimer();
+    }
+
+    private void UpdateAutoSliderLabels()
+    {
+        _lblAutoIntervalValue.Text = $"{AutoIntervalMinutes} min";
+        _lblAutoDelayValue.Text = $"{AutoDelayBetweenSec} s";
+    }
+
+    private void SyncAutoTimer()
+    {
+        _autoTimer.Interval = Math.Max(1, _settings.AutoRunIntervalMinutes) * 60_000;
+        if (_settings.AutoRunEnabled && !_lblWarning.Visible)
+            _autoTimer.Start();
+        else
+            _autoTimer.Stop();
+    }
+
+    private async void AutoTimer_Tick(object? sender, EventArgs e)
+    {
+        await TryRunAutoQueueAsync(manualTrigger: false);
+    }
+    private async void btnConnectCdp_Click(object? sender, EventArgs e)
+    {
+        await RefreshCdpQuestsAsync();
+        if (_settings.AutoRunEnabled && _pillCdp.Text == "Connected" && _activeCts == null && !_lblWarning.Visible)
+            _ = TryRunAutoQueueAsync(manualTrigger: false);
+    }
 
     private void btnLaunchCdp_Click(object? sender, EventArgs e)
     {
@@ -260,6 +276,7 @@ public partial class Main : Form
     }
     private async void btnRefreshQuests_Click(object? sender, EventArgs e)
     {
+        _autoSkippedQuestIds.Clear();
         await RefreshCdpQuestsAsync();
     }
     private async void btnRunQuest_Click(object? sender, EventArgs e)
@@ -275,9 +292,9 @@ public partial class Main : Form
         e.Graphics.DrawLine(border, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
         e.Graphics.DrawLine(border, e.Bounds.Right - 1, e.Bounds.Top + 4, e.Bounds.Right - 1, e.Bounds.Bottom - 4);
 
-        using var hdrFont = new Font("Segoe UI", 9F, FontStyle.Bold);
+        using var hdrFont = new Font("Consolas", 8.25F, FontStyle.Bold);
         var textRect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(1, e.Bounds.Width - 12), e.Bounds.Height);
-        TextRenderer.DrawText(e.Graphics, e.Header?.Text ?? "", hdrFont, textRect, FDPalette.AccentBrurple,
+        TextRenderer.DrawText(e.Graphics, (e.Header?.Text ?? "").ToUpperInvariant(), hdrFont, textRect, FDPalette.TextSecondary,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
     }
 
@@ -288,15 +305,15 @@ public partial class Main : Form
         bool selected = e.Item.Selected;
         Color rowBg = selected
             ? FDPalette.SurfaceHover
-            : (e.ItemIndex % 2 == 0 ? FDPalette.SurfaceInput : Color.FromArgb(21, 26, 33));
+            : (e.ItemIndex % 2 == 0 ? FDPalette.SurfaceInput : FDPalette.SurfaceDark);
 
         using var bg = new SolidBrush(rowBg);
         e.Graphics.FillRectangle(bg, e.Bounds);
 
         if (selected && e.ColumnIndex == 0)
         {
-            using var accentBar = new SolidBrush(FDPalette.AccentBrurple);
-            e.Graphics.FillRectangle(accentBar, new Rectangle(e.Bounds.X, e.Bounds.Y, 3, e.Bounds.Height));
+            using var accentBar = new SolidBrush(FDPalette.AccentBlurple);
+            e.Graphics.FillRectangle(accentBar, new Rectangle(e.Bounds.X, e.Bounds.Y, 2, e.Bounds.Height));
         }
 
         Color textCol = selected
@@ -339,6 +356,15 @@ public partial class Main : Form
         else
         {
             Log("Auto-CDP is OFF (safe mode). Click Connect CDP anytime to sync quests, orbs, and complete video quests.", FDPalette.TextMuted);
+        }
+
+        SyncAutoTimer();
+        if (_settings.AutoRunEnabled && !_lblWarning.Visible)
+        {
+            if (_pillCdp.Text == "Connected")
+                _ = TryRunAutoQueueAsync(manualTrigger: false);
+            else
+                Log("Auto-Quest is enabled and waiting for CDP connection.", FDPalette.TextMuted);
         }
     }
 
@@ -471,52 +497,147 @@ public partial class Main : Form
             return;
         }
 
+        string label = quest.TaskType == "VIDEO" ? $"Video: {quest.Name}" : $"Playing {quest.Name}";
+        await RunTrackedAsync((log, prog, ct) => ExecuteQuestAsync(quest, log, prog, ct), label);
+    }
+
+    private async Task ExecuteQuestAsync(
+        DiscordQuestInfo quest,
+        IProgress<string> log,
+        IProgress<SessionProgress> prog,
+        CancellationToken ct)
+    {
         if (quest.TaskType == "VIDEO")
         {
-            double minPace = VideoPaceMinSec;
-            double maxPace = Math.Max(minPace, VideoPaceMaxSec);
-            bool autoEnroll = _tglVideoAutoEnroll.Checked;
-
-            await RunTrackedAsync(
-                (log, prog, ct) => _cdp.RunVideoQuest(quest, log, prog, ct, minPace, maxPace, autoEnroll),
-                $"Video: {quest.Name}");
+            await _cdp.RunVideoQuest(quest, log, prog, ct, _tglVideoAutoEnroll.Checked);
         }
         else if (quest.TaskType == "GAME")
         {
             if (string.IsNullOrEmpty(quest.AppId))
-            {
-                Log($"Quest \"{quest.Name}\" has no application ID.", FDPalette.AccentOrange);
-                return;
-            }
+                throw new InvalidOperationException($"Quest \"{quest.Name}\" has no application ID.");
 
             var game = _allGames.FirstOrDefault(g => g.Id == quest.AppId)
-                ?? await _registry.FetchSingleApp(quest.AppId)
+                ?? await _registry.FetchSingleApp(quest.AppId, ct)
                 ?? new DetectableGame { Id = quest.AppId, Name = quest.Name };
 
             double remainingSec = Math.Max(30, quest.Target - quest.Progress);
 
-            await RunTrackedAsync(async (log, prog, ct) =>
+            if (!quest.Enrolled)
             {
-                if (!quest.Enrolled)
-                {
-                    log.Report($"Enrolling in \"{quest.Name}\"...");
-                    await _cdp.EnrollQuestAsync(quest, log, ct);
-                    await Task.Delay(Random.Shared.Next(1000, 1800), ct);
-                }
+                if (!_tglVideoAutoEnroll.Checked)
+                    throw new InvalidOperationException($"Quest \"{quest.Name}\" is not enrolled and Auto-Enroll is OFF.");
 
-                await _runner.RunQuestSession(
-                    game,
-                    TimeSpan.FromSeconds(remainingSec),
-                    TailMaxMinutes,
-                    log,
-                    prog,
-                    ct);
-            }, $"Playing {game.Name}");
+                log.Report($"Enrolling in \"{quest.Name}\"...");
+                await _cdp.EnrollQuestAsync(quest, log, ct);
+                await Task.Delay(Random.Shared.Next(1000, 1800), ct);
+            }
+
+            await _runner.RunQuestSession(
+                game,
+                TimeSpan.FromSeconds(remainingSec),
+                TailMaxMinutes,
+                log,
+                prog,
+                ct);
         }
         else
         {
-            Log($"Task type \"{quest.TaskType}\" ({quest.TaskKey}) is intentionally skipped for account safety.", FDPalette.AccentOrange);
+            log.Report($"Task type \"{quest.TaskType}\" ({quest.TaskKey}) is intentionally skipped for account safety.");
         }
+    }
+
+    private async Task TryRunAutoQueueAsync(bool manualTrigger)
+    {
+        if (_activeCts != null || _isAutoQueueRunning || _lblWarning.Visible)
+            return;
+
+        if (!_settings.AutoRunVideo && !_settings.AutoRunGame)
+            return;
+
+        if (await _cdp.FindDiscordWebSocketUrl() == null)
+        {
+            if (manualTrigger)
+                Log("Auto-Quest skipped: Discord CDP is not connected.", FDPalette.TextMuted);
+            return;
+        }
+
+        await RefreshCdpQuestsAsync();
+
+        if (_lblWarning.Visible)
+        {
+            _loadingSettings = true;
+            _tglAutoRun.Checked = false;
+            _loadingSettings = false;
+            _settings.AutoRunEnabled = false;
+            SaveSettings();
+            SyncAutoTimer();
+            Log("Auto-Quest disabled due to account flag warning.", FDPalette.AccentCrimson);
+            return;
+        }
+
+        var queue = _cdpQuests
+            .Where(q => q.Target > 0 && q.Progress < q.Target)
+            .Where(q => !_autoSkippedQuestIds.Contains(q.Id))
+            .Where(q => (q.TaskType == "VIDEO" && _settings.AutoRunVideo) ||
+                        (q.TaskType == "GAME" && _settings.AutoRunGame))
+            .OrderBy(q => q.TaskType == "VIDEO" ? 0 : 1)
+            .ToList();
+
+        if (queue.Count == 0)
+        {
+            if (manualTrigger)
+                Log("Auto-Quest: no eligible quests found to queue.", FDPalette.TextMuted);
+            return;
+        }
+
+        _isAutoQueueRunning = true;
+        Log($"Auto-Quest: queued {queue.Count} eligible quest(s).", FDPalette.HudGreen);
+
+        try
+        {
+            await RunTrackedAsync(async (log, prog, ct) =>
+            {
+                for (int i = 0; i < queue.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var quest = queue[i];
+                    _currentTaskLabel = $"[Auto {i + 1}/{queue.Count}] {quest.Name}";
+
+                    try
+                    {
+                        await ExecuteQuestAsync(quest, log, prog, ct);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        _autoSkippedQuestIds.Add(quest.Id);
+                        log.Report($"Auto-Quest skipped \"{quest.Name}\": {ex.Message}");
+                    }
+
+                    if (i < queue.Count - 1 && _settings.AutoRunDelayBetweenSec > 0)
+                    {
+                        int delaySec = _settings.AutoRunDelayBetweenSec;
+                        _currentTaskLabel = $"[Auto {i + 1}/{queue.Count}] Next quest";
+                        for (int s = 0; s < delaySec; s++)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            prog.Report(new SessionProgress(s, delaySec, 0, "Cooldown"));
+                            await Task.Delay(1000, ct);
+                        }
+                    }
+                }
+            }, $"[Auto 1/{queue.Count}] {queue[0].Name}");
+        }
+        finally
+        {
+            _isAutoQueueRunning = false;
+        }
+
+        if (_pillCdp.Text == "Connected")
+            await RefreshCdpQuestsAsync();
     }
 
     private async Task RunTrackedAsync(
@@ -524,6 +645,7 @@ public partial class Main : Form
         string label)
     {
         _activeCts = new CancellationTokenSource();
+        _currentTaskLabel = label;
         SetRunningState(true, label);
 
         var logProg = new Progress<string>(msg => Log(msg, FDPalette.TextPrimary));
@@ -532,14 +654,14 @@ public partial class Main : Form
             double total = Math.Max(1, p.TargetSeconds + p.TailSeconds);
             int pct = (int)Math.Clamp((p.ElapsedSeconds / total) * 100.0, 0, 100);
             _progressBar.Value = pct;
-            _lblActiveStatus.Text = $"{label} - {p.Phase}: {TimeSpan.FromSeconds(p.ElapsedSeconds):mm\\:ss} / {TimeSpan.FromSeconds(p.TargetSeconds):mm\\:ss}" +
-                                    (p.TailSeconds > 0 ? $" (+{p.TailSeconds:F0}s tail)" : "");
+            _lblActiveStatus.Text = $"{_currentTaskLabel} - {p.Phase}";
+            lblTimeRemaining.Text = $"Time Remaining: {TimeSpan.FromSeconds(p.ElapsedSeconds):mm\\:ss} / {TimeSpan.FromSeconds(p.TargetSeconds):mm\\:ss}" + (p.TailSeconds > 0 ? $" (+{p.TailSeconds:F0}s tail)" : "");
         });
 
         try
         {
             await work(logProg, sessionProg, _activeCts.Token);
-            Log($"Finished: {label}. Claim your reward manually in Discord.", FDPalette.HudGreen);
+            Log($"Finished: {_currentTaskLabel}. Claim your reward manually in Discord.", FDPalette.HudGreen);
         }
         catch (OperationCanceledException)
         {
@@ -566,8 +688,19 @@ public partial class Main : Form
         if (!running) _progressBar.Value = 0;
     }
 
-    private void StopActiveTask()
+    private void StopActiveTask(bool pauseAutoRun = true)
     {
+        if (pauseAutoRun && _isAutoQueueRunning && _settings.AutoRunEnabled)
+        {
+            _loadingSettings = true;
+            _tglAutoRun.Checked = false;
+            _loadingSettings = false;
+            _settings.AutoRunEnabled = false;
+            SaveSettings();
+            SyncAutoTimer();
+            Log("Auto-Quest paused because queue was stopped.", FDPalette.AccentOrange);
+        }
+
         _activeCts?.Cancel();
         _runner.StopAndCleanup(new Progress<string>(m => Log(m, FDPalette.AccentOrange)));
     }
@@ -584,9 +717,12 @@ public partial class Main : Form
     private sealed class AppSettings
     {
         public bool AutoConnectCdp { get; set; } = false;
-        public double VideoPaceMinSec { get; set; } = 7.0;
-        public double VideoPaceMaxSec { get; set; } = 9.5;
         public bool AutoEnrollVideo { get; set; } = true;
+        public bool AutoRunEnabled { get; set; } = false;
+        public bool AutoRunVideo { get; set; } = true;
+        public bool AutoRunGame { get; set; } = true;
+        public int AutoRunIntervalMinutes { get; set; } = 15;
+        public int AutoRunDelayBetweenSec { get; set; } = 15;
     }
 
     private string SettingsPath => Path.Combine(_appDataDir, "settings.json");
@@ -610,10 +746,13 @@ public partial class Main : Form
         }
 
         _tglAutoCdp.Checked = _settings.AutoConnectCdp;
-        _sldVideoMin.Value = (decimal)Math.Clamp(_settings.VideoPaceMinSec, 3.0, 15.0);
-        _sldVideoMax.Value = (decimal)Math.Clamp(Math.Max(_settings.VideoPaceMinSec, _settings.VideoPaceMaxSec), 4.0, 20.0);
         _tglVideoAutoEnroll.Checked = _settings.AutoEnrollVideo;
-        UpdateVideoSliderLabels();
+        _tglAutoRun.Checked = _settings.AutoRunEnabled;
+        _chkAutoVideo.Checked = _settings.AutoRunVideo;
+        _chkAutoGame.Checked = _settings.AutoRunGame;
+        _sldAutoInterval.Value = Math.Clamp(_settings.AutoRunIntervalMinutes, 1, 120);
+        _sldAutoDelay.Value = Math.Clamp(_settings.AutoRunDelayBetweenSec, 5, 120);
+        UpdateAutoSliderLabels();
         _loadingSettings = false;
     }
 
@@ -779,7 +918,9 @@ public partial class Main : Form
     }
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        StopActiveTask();
+        _autoTimer.Stop();
+        _autoTimer.Dispose();
+        StopActiveTask(pauseAutoRun: false);
         _runner.Dispose();
         base.OnFormClosing(e);
     }

@@ -19,22 +19,22 @@ namespace OrbKit_Quest_Completer.GUI
 
     public static class FDPalette
     {
-        public static readonly Color BgDeep = Color.FromArgb(13, 14, 20);
-        public static readonly Color SurfaceDark = Color.FromArgb(21, 22, 32);
-        public static readonly Color SurfaceCard = Color.FromArgb(29, 31, 45);
-        public static readonly Color SurfaceHover = Color.FromArgb(46, 49, 88);
-        public static readonly Color SurfaceInput = Color.FromArgb(17, 18, 26);
-        public static readonly Color BorderSubtle = Color.FromArgb(46, 49, 68);
-        public static readonly Color BorderFocus = Color.FromArgb(88, 101, 242);
-        public static readonly Color AccentBrurple = Color.FromArgb(114, 128, 255);
-        public static readonly Color AccentBlurple = Color.FromArgb(88, 101, 242);
-        public static readonly Color AccentViolet = Color.FromArgb(147, 92, 246);
-        public static readonly Color AccentOrange = Color.FromArgb(240, 178, 50);
-        public static readonly Color AccentCrimson = Color.FromArgb(237, 66, 69);
-        public static readonly Color HudGreen = Color.FromArgb(35, 165, 90);
-        public static readonly Color TextPrimary = Color.FromArgb(242, 243, 245);
-        public static readonly Color TextSecondary = Color.FromArgb(181, 186, 193);
-        public static readonly Color TextMuted = Color.FromArgb(120, 125, 138);
+        public static readonly Color BgDeep = Color.FromArgb(18, 18, 18);          // #121212
+        public static readonly Color SurfaceDark = Color.FromArgb(25, 25, 25);     // #191919
+        public static readonly Color SurfaceCard = Color.FromArgb(34, 34, 34);     // #222222
+        public static readonly Color SurfaceHover = Color.FromArgb(42, 42, 42);    // #2A2A2A
+        public static readonly Color SurfaceInput = Color.FromArgb(16, 16, 16);    // #101010
+        public static readonly Color BorderSubtle = Color.FromArgb(48, 48, 48);    // #303030
+        public static readonly Color BorderFocus = Color.FromArgb(217, 155, 38);   // #D99B26
+        public static readonly Color AccentBrurple = Color.FromArgb(232, 174, 60); // #E8AE3C (hover/bright)
+        public static readonly Color AccentBlurple = Color.FromArgb(217, 155, 38); // #D99B26 (primary amber)
+        public static readonly Color AccentViolet = Color.FromArgb(181, 127, 26);  // #B57F1A (pressed/dark)
+        public static readonly Color AccentOrange = Color.FromArgb(217, 155, 38);  // #D99B26
+        public static readonly Color AccentCrimson = Color.FromArgb(204, 68, 70);  // #CC4446
+        public static readonly Color HudGreen = Color.FromArgb(62, 166, 98);       // #3EA662
+        public static readonly Color TextPrimary = Color.FromArgb(232, 232, 232);  // #E8E8E8
+        public static readonly Color TextSecondary = Color.FromArgb(168, 168, 168);// #A8A8A8
+        public static readonly Color TextMuted = Color.FromArgb(115, 115, 115);    // #737373
     }
 
     public abstract class ThemeModule : ContainerControl
@@ -722,17 +722,17 @@ namespace OrbKit_Quest_Completer.GUI
             protected override void OnPaint(PaintEventArgs e)
             {
                 Graphics g = e.Graphics;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.SmoothingMode = SmoothingMode.None;
                 g.Clear(FDPalette.SurfaceInput);
 
                 float viewRatio = Math.Clamp(_page / (float)_total, 0.08f, 1f);
 
                 if (_isHorizontal)
                 {
-                    int availW = Width - 12 - _endPadding;
+                    int availW = Width - 8 - _endPadding;
                     if (availW <= 16) return;
 
-                    _trackRect = new Rectangle(6, (Height - 4) / 2, availW, 4);
+                    _trackRect = new Rectangle(4, (Height - 6) / 2, availW, 6);
                     int thumbW = Math.Max(22, (int)(_trackRect.Width * viewRatio));
                     int maxTravel = Math.Max(1, _trackRect.Width - thumbW);
                     int thumbX = _trackRect.X + (int)((_pos / (float)_maxPos) * maxTravel);
@@ -742,7 +742,7 @@ namespace OrbKit_Quest_Completer.GUI
                 {
                     if (Height <= 16) return;
 
-                    _trackRect = new Rectangle((Width - 4) / 2, 6, 4, Height - 12);
+                    _trackRect = new Rectangle((Width - 6) / 2, 4, 6, Height - 8);
                     int thumbH = Math.Max(22, (int)(_trackRect.Height * viewRatio));
                     int maxTravel = Math.Max(1, _trackRect.Height - thumbH);
                     int thumbY = _trackRect.Y + (int)((_pos / (float)_maxPos) * maxTravel);
@@ -750,9 +750,8 @@ namespace OrbKit_Quest_Completer.GUI
                 }
 
                 Color thumbCol = (_dragging || _hoverThumb) ? FDPalette.AccentBlurple : FDPalette.BorderSubtle;
-                using GraphicsPath thumbPath = ThemeModule.GetResponsiveRoundedPath(_thumbRect, 2);
                 using SolidBrush thumbBrush = new(thumbCol);
-                g.FillPath(thumbBrush, thumbPath);
+                g.FillRectangle(thumbBrush, _thumbRect);
             }
         }
     }
@@ -882,13 +881,12 @@ namespace OrbKit_Quest_Completer.GUI
             if (Width <= 10 || Height <= 10) return;
 
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Rectangle outerRect = new(0, 0, Width - 1, Height - 1);
-            using GraphicsPath outerPath = ThemeModule.GetResponsiveRoundedPath(outerRect, 8);
             using (SolidBrush bgBrush = new(FDPalette.SurfaceInput))
-                g.FillPath(bgBrush, outerPath);
+                g.FillRectangle(bgBrush, outerRect);
 
             Rectangle viewport = new(8, 8, Width - 22, Height - 16);
             if (viewport.Width <= 10 || viewport.Height <= 10) return;
@@ -933,19 +931,18 @@ namespace OrbKit_Quest_Completer.GUI
             g.Restore(state);
 
             using (Pen borderPen = new(FDPalette.BorderSubtle, 1f))
-                g.DrawPath(borderPen, outerPath);
+                g.DrawRectangle(borderPen, outerRect);
 
             if (_maxScroll > 0)
             {
-                _trackRect = new Rectangle(Width - 9, 8, 4, Height - 16);
+                _trackRect = new Rectangle(Width - 9, 4, 6, Height - 8);
                 float viewRatio = (float)viewport.Height / Math.Max(1, totalH);
                 int thumbH = Math.Max(22, (int)(_trackRect.Height * viewRatio));
                 int thumbY = _trackRect.Y + (int)((_scrollOffset / (float)_maxScroll) * Math.Max(1, _trackRect.Height - thumbH));
                 _thumbRect = new Rectangle(_trackRect.X, thumbY, _trackRect.Width, thumbH);
 
-                using GraphicsPath thumbPath = ThemeModule.GetResponsiveRoundedPath(_thumbRect, 2);
                 using SolidBrush thumbBrush = new((_isDraggingThumb || _hoverThumb) ? FDPalette.AccentBlurple : FDPalette.BorderSubtle);
-                g.FillPath(thumbBrush, thumbPath);
+                g.FillRectangle(thumbBrush, _thumbRect);
             }
             else
             {
@@ -1029,53 +1026,48 @@ namespace OrbKit_Quest_Completer.GUI
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
 
-            int pad = 9;
-            int trackH = 6;
+            int pad = 6;
+            int trackH = 4;
             int trackY = Height / 2 - trackH / 2;
             int trackWidth = Math.Max(4, Width - pad * 2);
             Rectangle trackRect = new(pad, trackY, trackWidth, trackH);
 
-            using (GraphicsPath trackPath = ThemeModule.GetResponsiveRoundedPath(trackRect, 3))
             using (SolidBrush trackBrush = new(FDPalette.SurfaceInput))
             using (Pen borderPen = new(FDPalette.BorderSubtle, 1f))
             {
-                g.FillPath(trackBrush, trackPath);
-                g.DrawPath(borderPen, trackPath);
+                g.FillRectangle(trackBrush, trackRect);
+                g.DrawRectangle(borderPen, trackRect);
             }
 
             double range = (double)Math.Max(0.01m, _maximum - _minimum);
             double ratio = Math.Clamp((double)(_value - _minimum) / range, 0.0, 1.0);
             int fillW = (int)Math.Round(ratio * trackWidth);
 
-            Color activeStart = Enabled ? _accentColor : FDPalette.TextMuted;
-            Color activeEnd = Enabled ? FDPalette.AccentViolet : FDPalette.TextMuted;
+            Color active = Enabled ? _accentColor : FDPalette.TextMuted;
 
-            if (fillW > 2)
+            if (fillW > 0)
             {
-                Rectangle fillRect = new(pad, trackY, fillW, trackH);
-                using GraphicsPath fillPath = ThemeModule.GetResponsiveRoundedPath(fillRect, 3);
-                using LinearGradientBrush fillBrush = new(fillRect, activeStart, activeEnd, 0f);
-                g.FillPath(fillBrush, fillPath);
+                using SolidBrush fillBrush = new(active);
+                g.FillRectangle(fillBrush, pad, trackY, fillW, trackH);
             }
 
-            int thumbX = pad + fillW;
-            int thumbY = Height / 2;
-            int radius = (_isDragging || _isHovered) && Enabled ? 7 : 6;
+            int thumbW = 10;
+            int thumbH = 14;
+            int thumbX = pad + fillW - (thumbW / 2);
+            int thumbY = (Height - thumbH) / 2;
+            Rectangle thumbRect = new(thumbX, thumbY, thumbW, thumbH);
 
-            if ((_isDragging || _isHovered) && Enabled)
-            {
-                using SolidBrush halo = new(Color.FromArgb(65, activeStart));
-                g.FillEllipse(halo, thumbX - radius - 3, thumbY - radius - 3, (radius + 3) * 2, (radius + 3) * 2);
-            }
+            Color thumbFill = !Enabled
+                ? FDPalette.BorderSubtle
+                : (_isDragging || _isHovered ? FDPalette.AccentBrurple : FDPalette.TextPrimary);
 
-            Rectangle thumbRect = new(thumbX - radius, thumbY - radius, radius * 2, radius * 2);
-            using (SolidBrush thumbBrush = new(Enabled ? Color.White : FDPalette.TextMuted))
-            using (Pen thumbRing = new(activeStart, 2f))
+            using (SolidBrush thumbBrush = new(thumbFill))
+            using (Pen thumbBorder = new(FDPalette.BgDeep, 1f))
             {
-                g.FillEllipse(thumbBrush, thumbRect);
-                g.DrawEllipse(thumbRing, thumbRect);
+                g.FillRectangle(thumbBrush, thumbRect);
+                g.DrawRectangle(thumbBorder, thumbRect);
             }
         }
     }
@@ -1170,44 +1162,43 @@ namespace OrbKit_Quest_Completer.GUI
             if (Width <= 4 || Height <= 4) return;
 
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Rectangle rect = new(0, 0, Width - 1, Height - 1);
-            bool isDanger = _accentColor.R > 190 && _accentColor.G < 110;
+            bool isDanger = _accentColor.R > 180 && _accentColor.G < 100;
 
             Color fill, border, textCol;
             if (!Enabled)
             {
-                fill = Color.FromArgb(24, 25, 35);
+                fill = FDPalette.SurfaceDark;
                 border = FDPalette.BorderSubtle;
                 textCol = FDPalette.TextMuted;
             }
             else if (_isPrimaryAction)
             {
-                fill = _isMouseDown ? Color.FromArgb(68, 79, 200) : (_isHovered ? FDPalette.AccentBrurple : _accentColor);
+                fill = _isMouseDown ? FDPalette.AccentViolet : (_isHovered ? FDPalette.AccentBrurple : _accentColor);
                 border = fill;
-                textCol = Color.White;
+                textCol = FDPalette.BgDeep;
             }
             else if (isDanger)
             {
-                fill = _isMouseDown ? Color.FromArgb(175, 42, 46) : (_isHovered ? FDPalette.AccentCrimson : Color.FromArgb(48, 24, 32));
-                border = _isHovered ? FDPalette.AccentCrimson : Color.FromArgb(120, 44, 52);
-                textCol = _isHovered ? Color.White : Color.FromArgb(255, 148, 152);
+                fill = _isMouseDown ? Color.FromArgb(145, 42, 44) : (_isHovered ? FDPalette.AccentCrimson : Color.FromArgb(36, 20, 21));
+                border = _isHovered ? FDPalette.AccentCrimson : Color.FromArgb(110, 42, 44);
+                textCol = _isHovered ? Color.White : Color.FromArgb(230, 128, 130);
             }
             else
             {
-                fill = _isMouseDown ? FDPalette.SurfaceDark : (_isHovered ? FDPalette.SurfaceHover : FDPalette.SurfaceCard);
+                fill = _isMouseDown ? FDPalette.SurfaceInput : (_isHovered ? FDPalette.SurfaceHover : FDPalette.SurfaceCard);
                 border = _isHovered ? _accentColor : FDPalette.BorderSubtle;
                 textCol = ForeColor;
             }
 
-            using (GraphicsPath path = ThemeModule.GetResponsiveRoundedPath(rect, _cornerRadius))
             using (SolidBrush bg = new(fill))
             using (Pen pen = new(border, 1f))
             {
-                g.FillPath(bg, path);
-                g.DrawPath(pen, path);
+                g.FillRectangle(bg, rect);
+                g.DrawRectangle(pen, rect);
             }
 
             int pressY = (_isMouseDown && Enabled) ? 1 : 0;
@@ -1215,7 +1206,7 @@ namespace OrbKit_Quest_Completer.GUI
 
             if (_icon != null)
             {
-                int iconSize = Math.Min(18, Height - 12);
+                int iconSize = Math.Min(16, Height - 10);
                 int iconY = (Height - iconSize) / 2 + pressY;
                 g.DrawImage(_icon, new Rectangle(10, iconY, iconSize, iconSize));
                 textBounds = new Rectangle(10 + iconSize + 6, pressY, Width - iconSize - 22, Height);
@@ -1281,56 +1272,34 @@ namespace OrbKit_Quest_Completer.GUI
             if (Width <= 6 || Height <= 6) return;
 
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Rectangle outer = new(0, 0, Width - 1, Height - 1);
-            using GraphicsPath path = ThemeModule.GetResponsiveRoundedPath(outer, _cornerRadius);
 
             if (!Enabled)
             {
-                using SolidBrush bg = new(Color.FromArgb(28, 29, 40));
+                using SolidBrush bg = new(FDPalette.SurfaceCard);
                 using Pen border = new(FDPalette.BorderSubtle, 1f);
-                g.FillPath(bg, path);
-                g.DrawPath(border, path);
+                g.FillRectangle(bg, outer);
+                g.DrawRectangle(border, outer);
                 TextRenderer.DrawText(g, Text, Font, outer, FDPalette.TextMuted,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
 
-            Color leftCol = _isPressed ? Color.FromArgb(68, 80, 204) : (_isHovered ? FDPalette.AccentBrurple : _accentColor);
-            Color rightCol = _isPressed ? Color.FromArgb(116, 72, 206) : (_isHovered ? Color.FromArgb(166, 118, 255) : FDPalette.AccentViolet);
+            Color fill = _isPressed ? FDPalette.AccentViolet : (_isHovered ? FDPalette.AccentBrurple : _accentColor);
 
-            using (LinearGradientBrush grad = new(outer, leftCol, rightCol, 0f))
+            using (SolidBrush bg = new(fill))
+            using (Pen border = new(fill, 1f))
             {
-                g.FillPath(grad, path);
-            }
-
-            Rectangle inner = new(1, 1, Width - 3, Height - 3);
-            using (GraphicsPath innerPath = ThemeModule.GetResponsiveRoundedPath(inner, Math.Max(2, _cornerRadius - 1)))
-            using (Pen sheen = new(Color.FromArgb(_isHovered ? 80 : 42, 255, 255, 255), 1f))
-            {
-                g.DrawPath(sheen, innerPath);
+                g.FillRectangle(bg, outer);
+                g.DrawRectangle(border, outer);
             }
 
             int pressY = _isPressed ? 1 : 0;
-            if (!string.IsNullOrWhiteSpace(_subText) && Height >= 42)
-            {
-                using Font subFont = new("Segoe UI", 7.25f, FontStyle.Bold);
-                int titleH = TextRenderer.MeasureText(Text, Font).Height;
-                int subH = TextRenderer.MeasureText(_subText, subFont).Height;
-                int topY = (Height - (titleH + subH - 2)) / 2 + pressY;
-
-                TextRenderer.DrawText(g, Text, Font, new Rectangle(10, topY, Width - 20, titleH), Color.White,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(g, _subText, subFont, new Rectangle(10, topY + titleH - 2, Width - 20, subH), Color.FromArgb(222, 226, 255),
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            }
-            else
-            {
-                TextRenderer.DrawText(g, Text, Font, new Rectangle(10, pressY, Width - 20, Height), Color.White,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            }
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(10, pressY, Width - 20, Height), FDPalette.BgDeep,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -1364,20 +1333,21 @@ namespace OrbKit_Quest_Completer.GUI
         {
             if (Width <= 4 || Height <= 4) return;
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
 
             Rectangle rect = new(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = ThemeModule.GetResponsiveRoundedPath(rect, Height / 2))
-            using (SolidBrush brush = new(_checked ? FDPalette.HudGreen : FDPalette.SurfaceHover))
+            using (SolidBrush brush = new(_checked ? FDPalette.AccentBlurple : FDPalette.SurfaceInput))
+            using (Pen border = new(_checked ? FDPalette.AccentBlurple : FDPalette.BorderSubtle, 1f))
             {
-                g.FillPath(brush, path);
+                g.FillRectangle(brush, rect);
+                g.DrawRectangle(border, rect);
             }
 
             int pad = 3;
             int thumbSz = Height - pad * 2;
             int thumbX = _checked ? (Width - thumbSz - pad) : pad;
-            using SolidBrush thumb = new(Color.White);
-            g.FillEllipse(thumb, thumbX, pad, thumbSz, thumbSz);
+            using SolidBrush thumb = new(_checked ? FDPalette.BgDeep : FDPalette.TextSecondary);
+            g.FillRectangle(thumb, thumbX, pad, thumbSz, thumbSz);
         }
     }
 
@@ -1485,44 +1455,30 @@ namespace OrbKit_Quest_Completer.GUI
             if (Width <= 6 || Height <= 6) return;
 
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Rectangle rect = new(1, 1, Width - 3, Height - 3);
-
             Color bg = _isSelected
-                ? Color.FromArgb(50, 56, 112)
-                : (_isHovered ? Color.FromArgb(37, 40, 60) : FDPalette.SurfaceCard);
+                ? FDPalette.BgDeep
+                : (_isHovered ? FDPalette.SurfaceCard : FDPalette.SurfaceDark);
 
-            Color border = _isSelected
-                ? FDPalette.AccentBrurple
-                : (_isHovered ? FDPalette.AccentBlurple : FDPalette.BorderSubtle);
-
-            float borderWidth = _isSelected ? 1.5f : 1f;
-
-            using (GraphicsPath path = ThemeModule.GetResponsiveRoundedPath(rect, rect.Height / 2))
             using (SolidBrush bgBrush = new(bg))
-            using (Pen borderPen = new(border, borderWidth))
-            {
-                g.FillPath(bgBrush, path);
-                g.DrawPath(borderPen, path);
-            }
+                g.FillRectangle(bgBrush, 0, 0, Width, Height);
 
             if (_isSelected)
             {
-                int dotY = Height / 2 - 3;
-                using SolidBrush halo = new(Color.FromArgb(70, FDPalette.AccentBrurple));
-                using SolidBrush dot = new(FDPalette.AccentBrurple);
-                g.FillEllipse(halo, 10, dotY - 2, 10, 10);
-                g.FillEllipse(dot, 12, dotY, 6, 6);
+                using SolidBrush topAccent = new(FDPalette.AccentBlurple);
+                using Pen sideBorder = new(FDPalette.BorderSubtle, 1f);
+                g.FillRectangle(topAccent, 0, 0, Width, 2);
+                g.DrawLine(sideBorder, 0, 2, 0, Height);
+                g.DrawLine(sideBorder, Width - 1, 2, Width - 1, Height);
             }
 
-            Rectangle textRect = _isSelected
-                ? new Rectangle(24, 0, Width - 30, Height)
-                : new Rectangle(8, 0, Width - 16, Height);
+            Color textCol = _isSelected
+                ? FDPalette.TextPrimary
+                : (_isHovered ? FDPalette.TextPrimary : FDPalette.TextMuted);
 
-            Color textCol = _isSelected || _isHovered ? FDPalette.TextPrimary : FDPalette.TextSecondary;
-            TextRenderer.DrawText(g, Text, Font, textRect, textCol,
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(8, 0, Width - 16, Height), textCol,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
@@ -1579,31 +1535,19 @@ namespace OrbKit_Quest_Completer.GUI
             if (Width <= 6 || Height <= 6) return;
 
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Rectangle rect = new(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = ThemeModule.GetResponsiveRoundedPath(rect, Height / 2))
-            using (SolidBrush brush = new(FDPalette.SurfaceDark))
-            using (Pen borderPen = new(FDPalette.BorderSubtle, 1f))
-            {
-                g.FillPath(brush, path);
-                g.DrawPath(borderPen, path);
-            }
-
             Color dotCol = ResolveStatusDotColor();
-            int dotY = Height / 2 - 4;
-            using (SolidBrush halo = new(Color.FromArgb(60, dotCol)))
-            using (SolidBrush dot = new(dotCol))
-            {
-                g.FillEllipse(halo, 9, dotY - 2, 12, 12);
-                g.FillEllipse(dot, 11, dotY, 8, 8);
-            }
+            int ledSz = 6;
+            int ledY = (Height - ledSz) / 2;
+            using (SolidBrush led = new(dotCol))
+                g.FillRectangle(led, 4, ledY, ledSz, ledSz);
 
-            using Font prefixFont = new("Segoe UI", 8f, FontStyle.Bold);
-            using Font valFont = new("Segoe UI", 8.5f, FontStyle.Bold);
+            using Font prefixFont = new("Consolas", 8f, FontStyle.Bold);
+            using Font valFont = new("Consolas", 8.5f, FontStyle.Regular);
 
-            int textX = 25;
+            int textX = 16;
             Size pSize = TextRenderer.MeasureText(_prefix, prefixFont);
             TextRenderer.DrawText(g, _prefix, prefixFont, new Rectangle(textX, 0, pSize.Width, Height), FDPalette.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
@@ -1611,6 +1555,9 @@ namespace OrbKit_Quest_Completer.GUI
             int valX = textX + pSize.Width;
             TextRenderer.DrawText(g, Text, valFont, new Rectangle(valX, 0, Math.Max(10, Width - valX - 10), Height), FDPalette.TextPrimary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+            using Pen sep = new(FDPalette.BorderSubtle, 1f);
+            g.DrawLine(sep, Width - 1, 6, Width - 1, Height - 6);
         }
     }
 
@@ -1660,22 +1607,21 @@ namespace OrbKit_Quest_Completer.GUI
             if (Width <= 6 || Height <= 6) return;
 
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Rectangle rect = new(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = ThemeModule.GetResponsiveRoundedPath(rect, 10))
             using (SolidBrush bg = new(_isHovered ? FDPalette.SurfaceHover : FDPalette.SurfaceCard))
             using (Pen pen = new(_isHovered ? FDPalette.AccentBlurple : FDPalette.BorderSubtle, 1f))
             {
-                g.FillPath(bg, path);
-                g.DrawPath(pen, path);
+                g.FillRectangle(bg, rect);
+                g.DrawRectangle(pen, rect);
             }
 
             int textX = 14;
             if (_icon != null)
             {
-                int sz = Math.Min(22, Height - 14);
+                int sz = Math.Min(20, Height - 14);
                 g.DrawImage(_icon, new Rectangle(12, (Height - sz) / 2, sz, sz));
                 textX = 12 + sz + 8;
             }
@@ -1684,8 +1630,8 @@ namespace OrbKit_Quest_Completer.GUI
             TextRenderer.DrawText(g, _title, font, new Rectangle(textX, 0, Width - textX - 28, Height), FDPalette.TextPrimary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
-            TextRenderer.DrawText(g, "↗", font, new Rectangle(Width - 28, 0, 20, Height),
-                _isHovered ? FDPalette.AccentBrurple : FDPalette.TextMuted,
+            TextRenderer.DrawText(g, "->", font, new Rectangle(Width - 28, 0, 20, Height),
+                _isHovered ? FDPalette.AccentBlurple : FDPalette.TextMuted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
@@ -1974,14 +1920,13 @@ namespace OrbKit_Quest_Completer.GUI
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Width <= 4 || Height <= 4) return;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            e.Graphics.SmoothingMode = SmoothingMode.None;
 
             Rectangle mainRect = new(0, 0, Width - 1, Height - 1);
-            using GraphicsPath path = ThemeModule.GetResponsiveRoundedPath(mainRect, _borderRadius);
             using SolidBrush bgBrush = new(Base.BackColor);
-            using Pen borderPen = new(Base.Focused ? FDPalette.BorderFocus : FDPalette.BorderSubtle, Base.Focused ? 1.5f : 1f);
-            e.Graphics.FillPath(bgBrush, path);
-            e.Graphics.DrawPath(borderPen, path);
+            using Pen borderPen = new(Base.Focused ? FDPalette.BorderFocus : FDPalette.BorderSubtle, 1f);
+            e.Graphics.FillRectangle(bgBrush, mainRect);
+            e.Graphics.DrawRectangle(borderPen, mainRect);
         }
     }
 
@@ -2062,46 +2007,38 @@ namespace OrbKit_Quest_Completer.GUI
             if (Width <= 6 || Height <= 6) return;
 
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Rectangle rect = new(0, 0, Width - 1, Height - 1);
-            using GraphicsPath cardPath = ThemeModule.GetResponsiveRoundedPath(rect, 12);
-
             using (SolidBrush bg = new(FDPalette.SurfaceDark))
+            using (Pen borderPen = new(FDPalette.BorderSubtle, 1f))
             {
-                g.FillPath(bg, cardPath);
+                g.FillRectangle(bg, rect);
+                g.DrawRectangle(borderPen, rect);
             }
 
-            int headerH = 38;
-            GraphicsState state = g.Save();
-            g.SetClip(cardPath);
-            using (SolidBrush hdrBg = new(FDPalette.SurfaceCard))
+            // 2px top-left accent notch
+            using (SolidBrush notch = new(FDPalette.AccentBlurple))
+                g.FillRectangle(notch, 0, 0, 28, 2);
+
+            int headerH = 34;
             using (Pen hdrDivider = new(FDPalette.BorderSubtle, 1f))
-            {
-                g.FillRectangle(hdrBg, 0, 0, Width, headerH);
-                g.DrawLine(hdrDivider, 0, headerH, Width, headerH);
-            }
-            g.Restore(state);
+                g.DrawLine(hdrDivider, 1, headerH, Width - 2, headerH);
 
-            using (Font titleFont = new("Segoe UI", 8.75f, FontStyle.Bold))
+            using (Font titleFont = new("Consolas", 8.5f, FontStyle.Bold))
             {
                 TextRenderer.DrawText(g, _title, titleFont,
-                    new Rectangle(14, 0, Width - 28, headerH), FDPalette.TextPrimary,
+                    new Rectangle(12, 1, Width - 24, headerH), FDPalette.TextPrimary,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
 
             if (!string.IsNullOrWhiteSpace(_subTitle))
             {
-                using Font subFont = new("Segoe UI", 8f, FontStyle.Regular);
+                using Font subFont = new("Consolas", 7.75f, FontStyle.Regular);
                 TextRenderer.DrawText(g, _subTitle, subFont,
-                    new Rectangle(14, 0, Width - 28, headerH), FDPalette.TextMuted,
+                    new Rectangle(12, 1, Width - 24, headerH), FDPalette.TextMuted,
                     TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            }
-
-            using (Pen borderPen = new(FDPalette.BorderSubtle, 1f))
-            {
-                g.DrawPath(borderPen, cardPath);
             }
         }
     }
@@ -2157,16 +2094,15 @@ namespace OrbKit_Quest_Completer.GUI
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            e.Graphics.SmoothingMode = SmoothingMode.None;
             e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Rectangle mainRect = new(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = ThemeModule.GetResponsiveRoundedPath(mainRect, 8))
             using (SolidBrush bgBrush = new(FDPalette.SurfaceInput))
             using (Pen borderPen = new(Focused ? FDPalette.AccentBlurple : FDPalette.BorderSubtle, 1f))
             {
-                e.Graphics.FillPath(bgBrush, path);
-                e.Graphics.DrawPath(borderPen, path);
+                e.Graphics.FillRectangle(bgBrush, mainRect);
+                e.Graphics.DrawRectangle(borderPen, mainRect);
             }
 
             if (SelectedIndex != -1)
@@ -2176,7 +2112,8 @@ namespace OrbKit_Quest_Completer.GUI
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
 
-            using Pen arrowPen = new(FDPalette.AccentBrurple, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using Pen arrowPen = new(FDPalette.AccentBlurple, 1.75f);
             int arrowX = Width - 18;
             int arrowY = Height / 2 - 2;
             e.Graphics.DrawLine(arrowPen, arrowX, arrowY, arrowX + 4, arrowY + 4);
@@ -2233,25 +2170,25 @@ namespace OrbKit_Quest_Completer.GUI
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle boxRect = new(0, (Height - 18) / 2, 18, 18);
+            e.Graphics.SmoothingMode = SmoothingMode.None;
+            Rectangle boxRect = new(0, (Height - 16) / 2, 16, 16);
 
-            using (GraphicsPath boxPath = ThemeModule.GetResponsiveRoundedPath(boxRect, 5))
             using (SolidBrush bgBrush = new(_checked ? FDPalette.AccentBlurple : FDPalette.SurfaceInput))
             using (Pen borderPen = new(_checked ? FDPalette.AccentBlurple : FDPalette.BorderSubtle, 1f))
             {
-                e.Graphics.FillPath(bgBrush, boxPath);
-                e.Graphics.DrawPath(borderPen, boxPath);
+                e.Graphics.FillRectangle(bgBrush, boxRect);
+                e.Graphics.DrawRectangle(borderPen, boxRect);
             }
 
             if (_checked)
             {
-                using Pen checkPen = new(Color.White, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-                e.Graphics.DrawLine(checkPen, boxRect.X + 4, boxRect.Y + 9, boxRect.X + 8, boxRect.Bottom - 5);
-                e.Graphics.DrawLine(checkPen, boxRect.X + 8, boxRect.Bottom - 5, boxRect.Right - 4, boxRect.Y + 5);
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using Pen checkPen = new(FDPalette.BgDeep, 2f);
+                e.Graphics.DrawLine(checkPen, boxRect.X + 3, boxRect.Y + 8, boxRect.X + 7, boxRect.Bottom - 4);
+                e.Graphics.DrawLine(checkPen, boxRect.X + 7, boxRect.Bottom - 4, boxRect.Right - 3, boxRect.Y + 4);
             }
 
-            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(26, 0, Width - 26, Height), FDPalette.TextPrimary,
+            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(24, 0, Width - 24, Height), FDPalette.TextPrimary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
     }
@@ -2305,30 +2242,23 @@ namespace OrbKit_Quest_Completer.GUI
             if (Width <= 6 || Height <= 4) return;
 
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.None;
 
             Rectangle outer = new(0, 0, Width - 1, Height - 1);
-            int radius = Height / 2;
-
-            using GraphicsPath gpOuter = ThemeModule.GetResponsiveRoundedPath(outer, radius);
             using (SolidBrush trackBrush = new(FDPalette.SurfaceInput))
-            {
-                g.FillPath(trackBrush, gpOuter);
-            }
+                g.FillRectangle(trackBrush, outer);
 
             double range = Math.Max(1, _maximum - _minimum);
             int fillWidth = (int)Math.Round((_value - _minimum) / range * (Width - 2));
 
-            if (fillWidth > 3)
+            if (fillWidth > 0)
             {
-                Rectangle fillRect = new(1, 1, fillWidth, Height - 2);
-                using GraphicsPath gpFill = ThemeModule.GetResponsiveRoundedPath(fillRect, Math.Max(1, radius - 1));
-                using LinearGradientBrush fillBrush = new(fillRect, FDPalette.AccentBlurple, FDPalette.HudGreen, 0f);
-                g.FillPath(fillBrush, gpFill);
+                using SolidBrush fillBrush = new(FDPalette.AccentBlurple);
+                g.FillRectangle(fillBrush, 1, 1, fillWidth, Height - 2);
             }
 
             using Pen borderPen = new(FDPalette.BorderSubtle, 1f);
-            g.DrawPath(borderPen, gpOuter);
+            g.DrawRectangle(borderPen, outer);
         }
     }
 

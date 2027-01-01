@@ -11,6 +11,8 @@
 	<Authors>Void Tech Studios</Authors>
 	<Copyright>Copyright (c) 2026 Void Tech Studios</Copyright>
     <ApplicationIcon>DQCIcon.ico</ApplicationIcon>
+    <AssemblyVersion>2.0.0</AssemblyVersion>
+    <FileVersion>2.0.0</FileVersion>
   </PropertyGroup>
 	
 	<PropertyGroup Condition="'$(Configuration)' == 'Release'">

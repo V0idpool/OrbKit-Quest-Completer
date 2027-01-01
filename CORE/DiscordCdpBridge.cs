@@ -170,13 +170,14 @@ public sealed class DiscordCdpBridge
         await InvokePatch("enrollQuest", log, ct, quest.Id, quest.TrafficMetadataSealed);
     }
 
+    private static double NextHeartbeatIntervalSec() =>
+        7.0 + (Random.Shared.NextDouble() * 2.5);
+
     public async Task RunVideoQuest(
         DiscordQuestInfo quest,
         IProgress<string>? log = null,
         IProgress<SessionProgress>? progress = null,
         CancellationToken ct = default,
-        double minPaceSeconds = 7.0,
-        double maxPaceSeconds = 9.5,
         bool autoEnroll = true)
     {
         if (!quest.Enrolled)
@@ -189,38 +190,55 @@ public sealed class DiscordCdpBridge
             await Task.Delay(Random.Shared.Next(900, 1600), ct);
         }
 
-        int minMs = (int)Math.Round(Math.Clamp(minPaceSeconds, 2.0, 20.0) * 1000);
-        int maxMs = (int)Math.Round(Math.Clamp(Math.Max(minPaceSeconds, maxPaceSeconds), 2.0, 25.0) * 1000);
-
-        double cur = quest.Progress;
         double target = Math.Max(1, quest.Target);
+        double baseProgress = Math.Clamp(quest.Progress, 0, target);
+        double cur = baseProgress;
 
-        log?.Report($"Running video quest: \"{quest.Name}\" ({cur:F0}s / {target:F0}s) | sending progress every {minMs / 1000.0:F1}-{maxMs / 1000.0:F1}s...");
+        log?.Report($"Running video quest: \"{quest.Name}\" ({cur:F0}s / {target:F0}s) | 1s visual tick, native API heartbeat.");
+        progress?.Report(new SessionProgress(cur, target, 0, "Video Quest"));
+
+        var sw = Stopwatch.StartNew();
+        double nextHeartbeatAt = NextHeartbeatIntervalSec();
 
         while (cur < target)
         {
             ct.ThrowIfCancellationRequested();
+            await Task.Delay(1000, ct);
 
-            int delayMs = Random.Shared.Next(minMs, maxMs + 1);
-            await Task.Delay(delayMs, ct);
-
-            double jitter = (Random.Shared.NextDouble() * 0.02) - 0.01;
-            cur = Math.Min(target, cur + (delayMs / 1000.0) + jitter);
-            double ts = Math.Round(cur, 6);
-
-            string? reply = await InvokePatch("sendVideoProgress", log, ct, quest.Id, quest.TaskKey, ts);
-            bool completed = false;
-            if (!string.IsNullOrEmpty(reply))
-            {
-                using var doc = JsonDocument.Parse(reply);
-                completed = doc.RootElement.TryGetProperty("completed", out var c) && c.GetBoolean();
-                if (doc.RootElement.TryGetProperty("serverVal", out var sv) && sv.ValueKind == JsonValueKind.Number)
-                    cur = Math.Max(cur, Math.Min(target, sv.GetDouble()));
-            }
-
+            double elapsed = sw.Elapsed.TotalSeconds;
+            cur = Math.Min(target, baseProgress + elapsed);
             progress?.Report(new SessionProgress(cur, target, 0, "Video Quest"));
-            if (completed)
-                break;
+
+            bool reachedEnd = cur >= target;
+            if (elapsed >= nextHeartbeatAt || reachedEnd)
+            {
+                double jitter = reachedEnd ? 0.0 : (Random.Shared.NextDouble() * 0.02) - 0.01;
+                double ts = Math.Round(Math.Clamp(cur + jitter, 0, target), 6);
+
+                string? reply = await InvokePatch("sendVideoProgress", log, ct, quest.Id, quest.TaskKey, ts);
+                bool completed = false;
+
+                if (!string.IsNullOrEmpty(reply))
+                {
+                    using var doc = JsonDocument.Parse(reply);
+                    completed = doc.RootElement.TryGetProperty("completed", out var c) && c.GetBoolean();
+                    if (doc.RootElement.TryGetProperty("serverVal", out var sv) && sv.ValueKind == JsonValueKind.Number)
+                    {
+                        double serverCur = Math.Min(target, sv.GetDouble());
+                        if (serverCur > cur)
+                        {
+                            cur = serverCur;
+                            baseProgress = cur - sw.Elapsed.TotalSeconds;
+                            progress?.Report(new SessionProgress(cur, target, 0, "Video Quest"));
+                        }
+                    }
+                }
+
+                if (completed || reachedEnd)
+                    break;
+
+                nextHeartbeatAt = sw.Elapsed.TotalSeconds + NextHeartbeatIntervalSec();
+            }
         }
 
         progress?.Report(new SessionProgress(target, target, 0, "Complete"));

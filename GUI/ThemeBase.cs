@@ -1784,7 +1784,7 @@ namespace OrbKit_Quest_Completer.GUI
 
         protected override void PaintHook()
         {
-            G.SmoothingMode = SmoothingMode.AntiAlias;
+            G.SmoothingMode = SmoothingMode.None;
             G.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             G.InterpolationMode = InterpolationMode.HighQualityBicubic;
             G.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -1792,19 +1792,10 @@ namespace OrbKit_Quest_Completer.GUI
 
             Rectangle headerRect = new(0, 0, Width, Header);
             using (SolidBrush hdrBg = new(GetColor("Header")))
-            {
                 G.FillRectangle(hdrBg, headerRect);
-            }
-
-            using (LinearGradientBrush topRibbon = new(new Rectangle(0, 0, Math.Max(1, Width), 2), FDPalette.AccentBlurple, FDPalette.AccentViolet, 0f))
-            {
-                G.FillRectangle(topRibbon, 0, 0, Width, 2);
-            }
 
             using (Pen divider = new(GetColor("Border"), 1f))
-            {
                 G.DrawLine(divider, 0, Header - 1, Width, Header - 1);
-            }
 
             int titleX = 16;
 
@@ -1816,9 +1807,8 @@ namespace OrbKit_Quest_Completer.GUI
 
                 if (_showIconBackdrop)
                 {
-                    using GraphicsPath badgePath = ThemeModule.GetResponsiveRoundedPath(iconRect, 8);
-                    using LinearGradientBrush badgeBrush = new(iconRect, FDPalette.AccentBlurple, FDPalette.AccentViolet, 135f);
-                    G.FillPath(badgeBrush, badgePath);
+                    using SolidBrush badgeBrush = new(FDPalette.AccentBlurple);
+                    G.FillRectangle(badgeBrush, iconRect);
 
                     int pad = Math.Max(3, iconSize / 7);
                     Rectangle innerRect = new(iconRect.X + pad, iconRect.Y + pad, iconSize - pad * 2, iconSize - pad * 2);
@@ -1832,11 +1822,9 @@ namespace OrbKit_Quest_Completer.GUI
                 titleX = iconRect.Right + 10;
             }
 
-            TextRenderer.DrawText(G, Text, Font, new Point(titleX, 10), GetColor("Text"));
-            using (Font subFont = new("Segoe UI", 7.75f, FontStyle.Regular))
-            {
-                TextRenderer.DrawText(G, _subHeader, subFont, new Point(titleX + 1, 30), FDPalette.TextMuted);
-            }
+            TextRenderer.DrawText(G, Text, Font, new Point(titleX, 11), GetColor("Text"));
+            using (Font subFont = new("Consolas", 7.75f, FontStyle.Regular))
+                TextRenderer.DrawText(G, _subHeader, subFont, new Point(titleX + 1, 31), FDPalette.TextMuted);
 
             using Pen borderPen = GetPen("Border");
             DrawBorders(borderPen);

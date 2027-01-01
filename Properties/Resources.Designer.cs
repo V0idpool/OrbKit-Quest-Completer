@@ -8,7 +8,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace FlightDeck_BF6_Flight_Configurator.Properties {
+namespace OrbKit_Quest_Completer.Properties {
     using System;
     
     
@@ -39,7 +39,7 @@ namespace FlightDeck_BF6_Flight_Configurator.Properties {
         internal static global::System.Resources.ResourceManager ResourceManager {
             get {
                 if (object.ReferenceEquals(resourceMan, null)) {
-                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("FlightDeck_BF6_Flight_Configurator.Properties.Resources", typeof(Resources).Assembly);
+                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("OrbKit_Quest_Completer.Properties.Resources", typeof(Resources).Assembly);
                     resourceMan = temp;
                 }
                 return resourceMan;
@@ -63,9 +63,39 @@ namespace FlightDeck_BF6_Flight_Configurator.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
-        internal static System.Drawing.Bitmap FDIcon {
+        internal static System.Drawing.Bitmap bmac {
             get {
-                object obj = ResourceManager.GetObject("FDIcon", resourceCulture);
+                object obj = ResourceManager.GetObject("bmac", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        internal static System.Drawing.Bitmap discord {
+            get {
+                object obj = ResourceManager.GetObject("discord", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        internal static System.Drawing.Bitmap DQCIcon {
+            get {
+                object obj = ResourceManager.GetObject("DQCIcon", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        internal static System.Drawing.Bitmap VoidTechLogo {
+            get {
+                object obj = ResourceManager.GetObject("VoidTechLogo", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }
